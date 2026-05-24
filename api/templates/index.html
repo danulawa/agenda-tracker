@@ -1,0 +1,371 @@
+{% extends "base.html" %}
+
+{% block title %}Live Agenda - AgendaTrack{% endblock %}
+
+{% block head %}
+<style>
+    /* Custom SVG dash animation transitions */
+    .progress-circle {
+        transition: stroke-dashoffset 0.5s ease-out;
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<!-- Top spacing with background decorative glows -->
+<div class="relative w-full max-w-5xl mx-auto space-y-12">
+    <div class="absolute top-1/4 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[500px] h-[250px] bg-primary/10 rounded-full blur-[100px] pointer-events-none"></div>
+
+    <!-- Active Session Hero Section -->
+    <div id="live-hero-container" class="w-full">
+        <!-- Rendered dynamically by script -->
+        <div class="glass-panel rounded-3xl p-8 sm:p-10 flex flex-col md:flex-row items-center justify-between gap-8 glass-glow-accent relative overflow-hidden animate-pulse-slow">
+            <div class="flex-grow space-y-6 text-center md:text-left">
+                <span class="inline-flex items-center px-3 py-1 rounded-full text-xs font-semibold bg-accent/10 text-accent border border-accent/20 tracking-wider uppercase">
+                    <span class="w-2 h-2 rounded-full bg-accent mr-2 pulse-glow"></span>
+                    Live Now
+                </span>
+                <h1 class="text-3xl sm:text-4xl lg:text-5xl font-extrabold font-heading text-white tracking-tight leading-tight">
+                    Loading live agenda...
+                </h1>
+                <p class="text-text-secondary text-sm sm:text-base max-w-xl">
+                    Establishing connection to PostgreSQL tracking servers to sync active time records.
+                </p>
+            </div>
+        </div>
+    </div>
+
+    <!-- Double Column for Upcoming Track & Past Track -->
+    <div class="grid grid-cols-1 lg:grid-cols-3 gap-8">
+        <!-- Upcoming Sessions Column (2/3 width on wide view) -->
+        <div class="lg:col-span-2 space-y-6">
+            <div class="flex items-center justify-between">
+                <h2 class="text-2xl font-extrabold font-heading tracking-tight flex items-center space-x-2 text-white">
+                    <span>Up Next</span>
+                    <span id="upcoming-count" class="text-xs px-2 py-0.5 rounded-full bg-surface-border text-text-secondary">0</span>
+                </h2>
+            </div>
+            
+            <div id="upcoming-list" class="space-y-4">
+                <!-- Rendered dynamically by script -->
+                <p class="text-text-secondary text-sm italic">No upcoming items scheduled.</p>
+            </div>
+        </div>
+
+        <!-- Past Sessions Column (1/3 width) -->
+        <div class="space-y-6">
+            <div class="flex items-center justify-between">
+                <h2 class="text-2xl font-extrabold font-heading tracking-tight text-white flex items-center space-x-2">
+                    <span>History</span>
+                    <span id="past-count" class="text-xs px-2 py-0.5 rounded-full bg-surface-border text-text-secondary">0</span>
+                </h2>
+                <button onclick="togglePast()" id="btn-toggle-past" class="text-xs font-semibold text-accent hover:underline">
+                    Collapse
+                </button>
+            </div>
+            
+            <div id="past-list" class="space-y-3 transition-all duration-300 overflow-hidden">
+                <!-- Rendered dynamically by script -->
+                <p class="text-text-secondary text-sm italic">No past sessions recorded.</p>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+    // State management variables
+    let currentItemId = null;
+    let countdownInterval = null;
+    let agendaPollingInterval = null;
+    let isPastCollapsed = false;
+    let cachedPastData = [];
+
+    // Helper formatting functions
+    function formatTime(isoString) {
+        if (!isoString) return '';
+        const date = new Date(isoString);
+        return date.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+    }
+
+    function formatTimeRange(startIso, endIso) {
+        return `${formatTime(startIso)} — ${formatTime(endIso)}`;
+    }
+
+    // Toggle visibility of past sessions
+    function togglePast() {
+        const pastList = document.getElementById('past-list');
+        const toggleBtn = document.getElementById('btn-toggle-past');
+        isPastCollapsed = !isPastCollapsed;
+        
+        if (isPastCollapsed) {
+            pastList.classList.add('max-h-0', 'opacity-0');
+            pastList.classList.remove('max-h-[1000px]', 'opacity-100');
+            toggleBtn.textContent = 'Expand';
+        } else {
+            pastList.classList.remove('max-h-0', 'opacity-0');
+            pastList.classList.add('max-h-[1000px]', 'opacity-100');
+            toggleBtn.textContent = 'Collapse';
+            renderPastItems(cachedPastData);
+        }
+    }
+
+    // High fidelity circular countdown timer ticking
+    function startTimer(startTimeStr, endTimeStr) {
+        if (countdownInterval) clearInterval(countdownInterval);
+        
+        const startTime = new Date(startTimeStr).getTime();
+        const endTime = new Date(endTimeStr).getTime();
+        const totalDuration = endTime - startTime;
+
+        const updateClock = () => {
+            const now = new Date().getTime();
+            const timeRemaining = endTime - now;
+            const elapsed = now - startTime;
+            
+            const timerLabel = document.getElementById('timer-countdown');
+            const circle = document.getElementById('progress-indicator-circle');
+            
+            // 1. Handle session complete boundary
+            if (timeRemaining <= 0) {
+                if (timerLabel) timerLabel.textContent = "00:00";
+                if (circle) circle.setAttribute('stroke-dashoffset', '283');
+                clearInterval(countdownInterval);
+                fetchLiveAgenda(); // Poll immediately to update item transitions
+                return;
+            }
+
+            // 2. Format Countdown String (Hours:Minutes:Seconds)
+            const seconds = Math.floor((timeRemaining / 1000) % 60);
+            const minutes = Math.floor((timeRemaining / (1000 * 60)) % 60);
+            const hours = Math.floor((timeRemaining / (1000 * 60 * 60)));
+            
+            let timeString = "";
+            if (hours > 0) {
+                timeString += `${hours.toString().padStart(2, '0')}:`;
+            }
+            timeString += `${minutes.toString().padStart(2, '0')}:${seconds.toString().padStart(2, '0')}`;
+            
+            if (timerLabel) {
+                timerLabel.textContent = timeString;
+            }
+
+            // 3. Update Progress SVG Ring
+            if (circle) {
+                const percent = Math.min(100, Math.max(0, (elapsed / totalDuration) * 100));
+                const radius = 45;
+                const circumference = 2 * Math.PI * radius; // Approx 282.74
+                const strokeOffset = circumference - (percent / 100) * circumference;
+                circle.setAttribute('stroke-dashoffset', strokeOffset);
+            }
+        };
+
+        updateClock(); // Initial run
+        countdownInterval = setInterval(updateClock, 1000);
+    }
+
+    // Core Fetcher to sync live records
+    async function fetchLiveAgenda() {
+        try {
+            const res = await fetch('/api/live');
+            if (!res.ok) throw new Error("Server synchronization failed");
+            
+            const data = await res.json();
+            
+            // 1. Dynamic Mode Indicator Alert for Admins
+            const mode = data.state?.mode || 'auto';
+
+            // 2. Render Hero Session Card
+            renderHeroItem(data.current_item, mode, data.upcoming_items[0]);
+            
+            // 3. Render Upcoming list
+            renderUpcomingItems(data.upcoming_items);
+            
+            // 4. Cache and Render Past list
+            cachedPastData = data.past_items;
+            if (!isPastCollapsed) {
+                renderPastItems(data.past_items);
+            }
+            
+            // Update counter labels
+            document.getElementById('upcoming-count').textContent = data.upcoming_items.length;
+            document.getElementById('past-count').textContent = data.past_items.length;
+
+        } catch (e) {
+            console.error("Live sync failed:", e);
+        }
+    }
+
+    // Render central card
+    function renderHeroItem(item, mode, nextItem) {
+        const container = document.getElementById('live-hero-container');
+        
+        if (!item) {
+            // Empty state (Break, no active items, schedule finished)
+            currentItemId = null;
+            if (countdownInterval) clearInterval(countdownInterval);
+            
+            let message = "Schedule Completed";
+            let subtext = "Thank you for attending! All agenda track sessions have concluded.";
+            let secondaryText = "";
+
+            if (nextItem) {
+                message = "Intermission / Break";
+                subtext = `Next up: <strong>${nextItem.name}</strong>`;
+                secondaryText = `Starts at ${formatTime(nextItem.start_time)}`;
+            }
+
+            container.innerHTML = `
+                <div class="glass-panel rounded-3xl p-8 sm:p-10 flex flex-col md:flex-row items-center justify-between gap-8 border-surface-border text-center md:text-left relative overflow-hidden">
+                    <div class="absolute -top-12 -left-12 w-32 h-32 bg-surface-border/20 rounded-full blur-2xl"></div>
+                    <div class="space-y-4 max-w-xl">
+                        <span class="inline-flex items-center px-3 py-1 rounded-full text-xs font-semibold bg-surface-border text-text-secondary border border-surface-border tracking-wider uppercase">
+                            <span class="w-2 h-2 rounded-full bg-text-secondary mr-2"></span>
+                            Break
+                        </span>
+                        <h1 class="text-3xl sm:text-4xl font-extrabold font-heading text-white tracking-tight">${message}</h1>
+                        <p class="text-text-secondary text-sm sm:text-base">${subtext}</p>
+                    </div>
+                    ${secondaryText ? `
+                    <div class="glass-panel p-6 rounded-2xl flex flex-col items-center justify-center min-w-[200px]">
+                        <span class="text-xs uppercase font-semibold text-text-secondary tracking-widest mb-1">Coming Up</span>
+                        <span class="text-2xl font-bold font-heading text-accent text-glow-accent">${secondaryText}</span>
+                    </div>` : ''}
+                </div>
+            `;
+            return;
+        }
+
+        // Avoid re-rendering DOM and restarting ticking calculations if item hasn't changed!
+        if (currentItemId === item.id) return;
+        currentItemId = item.id;
+
+        // Render Premium Active Session Card
+        container.innerHTML = `
+            <div class="glass-panel rounded-3xl p-8 sm:p-10 flex flex-col md:flex-row items-center justify-between gap-8 glass-glow-accent relative overflow-hidden">
+                <!-- Glowing layout lines -->
+                <div class="absolute top-0 right-0 w-32 h-32 bg-accent/5 rounded-full blur-3xl"></div>
+                <div class="absolute bottom-0 left-0 w-32 h-32 bg-primary/5 rounded-full blur-3xl"></div>
+
+                <div class="flex-grow space-y-5 text-center md:text-left">
+                    <div class="flex flex-wrap items-center justify-center md:justify-start gap-2.5">
+                        <span class="inline-flex items-center px-3 py-1 rounded-full text-xs font-semibold bg-accent/15 text-accent border border-accent/30 tracking-wider uppercase">
+                            <span class="w-1.5 h-1.5 rounded-full bg-accent mr-1.5 pulse-glow"></span>
+                            Live Now
+                        </span>
+                        ${mode === 'manual' ? `
+                        <span class="inline-flex items-center px-3 py-1 rounded-full text-xs font-semibold bg-primary/15 text-primary border border-primary/30 tracking-wider uppercase">
+                            Manual Control Override
+                        </span>` : ''}
+                        <span class="text-xs font-medium text-text-secondary bg-surface/50 border border-surface-border px-3 py-1 rounded-full">
+                            ${formatTimeRange(item.start_time, item.end_time)}
+                        </span>
+                    </div>
+                    
+                    <h1 class="text-2xl sm:text-3xl lg:text-4xl font-extrabold font-heading text-white tracking-tight leading-tight">
+                        ${item.name}
+                    </h1>
+                    
+                    <p class="text-text-secondary text-sm sm:text-base max-w-2xl font-light leading-relaxed">
+                        ${item.description || 'No description provided for this session.'}
+                    </p>
+                </div>
+
+                <!-- Circular Countdown Ring Component -->
+                <div class="flex-shrink-0 flex items-center justify-center relative w-40 h-40">
+                    <svg class="w-full h-full transform" viewBox="0 0 100 100">
+                        <!-- Track Background -->
+                        <circle cx="50" cy="50" r="45" stroke="var(--surface-border)" stroke-width="4.5" fill="transparent" class="opacity-30" />
+                        <!-- Active Accent Dash Stroke -->
+                        <circle id="progress-indicator-circle" cx="50" cy="50" r="45" stroke="var(--accent)" stroke-width="5" fill="transparent" 
+                                stroke-dasharray="282.74" stroke-dashoffset="282.74" class="progress-circle stroke-linecap-round" />
+                    </svg>
+                    
+                    <!-- Inside Numeric Timer -->
+                    <div class="absolute flex flex-col items-center justify-center text-center">
+                        <span id="timer-countdown" class="text-xl sm:text-2xl font-bold font-heading text-white tracking-tighter text-glow-accent">00:00</span>
+                        <span class="text-[9px] uppercase tracking-widest text-text-secondary font-semibold mt-0.5">Remaining</span>
+                    </div>
+                </div>
+            </div>
+        `;
+
+        // Start countdown calculation loop
+        startTimer(item.start_time, item.end_time);
+    }
+
+    // Render Upcoming track cards
+    function renderUpcomingItems(items) {
+        const container = document.getElementById('upcoming-list');
+        
+        if (!items || items.length === 0) {
+            container.innerHTML = `
+                <div class="glass-panel p-6 rounded-2xl border-dashed border-surface-border flex items-center justify-center text-center">
+                    <p class="text-text-secondary text-sm italic">All scheduled sessions have finished!</p>
+                </div>
+            `;
+            return;
+        }
+
+        container.innerHTML = items.map((item, idx) => `
+            <div class="glass-panel p-5 rounded-2xl flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 hover-scale cursor-default ${idx === 0 ? 'border-primary/20 bg-primary/2' : ''}">
+                <div class="space-y-2">
+                    <div class="flex items-center space-x-2">
+                        <span class="text-xs font-semibold px-2 py-0.5 rounded bg-surface border border-surface-border text-accent">
+                            ${formatTime(item.start_time)}
+                        </span>
+                        ${idx === 0 ? `
+                        <span class="text-[10px] font-bold tracking-widest uppercase text-primary">Next Session</span>
+                        ` : ''}
+                    </div>
+                    <h3 class="text-lg font-bold font-heading text-white leading-snug">${item.name}</h3>
+                    <p class="text-xs text-text-secondary line-clamp-1 max-w-xl">${item.description || 'No description provided.'}</p>
+                </div>
+                <div class="text-xs font-semibold text-text-secondary bg-surface/50 px-3 py-1.5 border border-surface-border rounded-xl whitespace-nowrap self-end sm:self-center">
+                    Duration: ${calculateDuration(item.start_time, item.end_time)} mins
+                </div>
+            </div>
+        `).join('');
+    }
+
+    // Render Past track cards
+    function renderPastItems(items) {
+        const container = document.getElementById('past-list');
+        
+        if (isPastCollapsed) return;
+
+        if (!items || items.length === 0) {
+            container.innerHTML = `
+                <p class="text-text-secondary text-xs italic text-center py-4">No past sessions yet.</p>
+            `;
+            return;
+        }
+
+        container.innerHTML = items.map(item => `
+            <div class="glass-panel p-4 rounded-xl opacity-60 hover:opacity-100 transition-opacity">
+                <div class="flex items-center justify-between gap-2">
+                    <span class="text-[10px] font-semibold text-text-secondary border border-surface-border px-1.5 py-0.5 rounded bg-surface/20">
+                        ${formatTime(item.start_time)}
+                    </span>
+                    <span class="text-[10px] text-text-secondary font-medium">Finished</span>
+                </div>
+                <h4 class="text-sm font-bold font-heading text-white mt-2 truncate">${item.name}</h4>
+            </div>
+        `).join('');
+    }
+
+    // Calculate duration in minutes
+    function calculateDuration(startStr, endStr) {
+        const diffMs = new Date(endStr) - new Date(startStr);
+        return Math.round(diffMs / 60000);
+    }
+
+    // Initialize scripts on content load
+    window.addEventListener('DOMContentLoaded', () => {
+        fetchLiveAgenda();
+        // Poll backend database records every 4 seconds to catch mode toggles or item overrides
+        agendaPollingInterval = setInterval(fetchLiveAgenda, 4000);
+    });
+</script>
+{% endblock %}

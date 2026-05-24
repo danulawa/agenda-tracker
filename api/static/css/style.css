@@ -1,0 +1,206 @@
+/* ----------------------------------------------------
+   Live Agenda Tracker - Main Premium Style Sheet
+   Includes dynamic HSL variables for color-customization,
+   glassmorphism utilities, scrollbars, and key animations.
+---------------------------------------------------- */
+
+:root {
+  /* HSL Color Space Values for Premium Dark Slate & Neon Teal Theme */
+  --primary-raw: 262 83% 58%;    /* Sleek Indigo/Violet (#7c3aed) */
+  --secondary-raw: 240 10% 4%;   /* Deep Charcoal Space Black (#09090b) */
+  --accent-raw: 171 100% 41%;    /* Electric Neon Teal (#0d9488) */
+  --surface-raw: 240 10% 9%;     /* Slate/Card surface (#18181b) */
+  --surface-border-raw: 240 6% 15%; /* Muted slate border (#27272a) */
+  --text-primary-raw: 0 0% 98%;   /* High-contrast Silver White (#fafafa) */
+  --text-secondary-raw: 240 5% 65%; /* Soft readable grey (#a1a1aa) */
+
+  /* Direct Mapping CSS variables */
+  --primary: hsl(var(--primary-raw));
+  --secondary: hsl(var(--secondary-raw));
+  --accent: hsl(var(--accent-raw));
+  --background: hsl(240 12% 5%);
+  --surface: hsl(var(--surface-raw));
+  --surface-border: hsl(var(--surface-border-raw));
+  --text-primary: hsl(var(--text-primary-raw));
+  --text-secondary: hsl(var(--text-secondary-raw));
+
+  /* Glassmorphism Specs */
+  --glass-bg: rgba(13, 13, 20, 0.6);
+  --glass-border: rgba(255, 255, 255, 0.08);
+  --glass-glow-primary: rgba(124, 58, 237, 0.15);
+  --glass-glow-accent: rgba(13, 148, 136, 0.15);
+}
+
+/* Smooth Scrolling & Base Styles */
+html {
+  scroll-behavior: smooth;
+  font-family: 'Inter', sans-serif;
+  background-color: var(--background);
+  color: var(--text-primary);
+  overflow-x: hidden;
+}
+
+h1, h2, h3, h4, .font-heading {
+  font-family: 'Outfit', 'Inter', sans-serif;
+}
+
+/* Custom Scrollbar for a sleek premium layout */
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+::-webkit-scrollbar-track {
+  background: var(--background);
+}
+
+::-webkit-scrollbar-thumb {
+  background: var(--surface-border);
+  border-radius: 4px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: var(--primary);
+}
+
+/* Glassmorphism panel base */
+.glass-panel {
+  background: var(--glass-bg);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  border: 1px solid var(--glass-border);
+  box-shadow: 0 8px 32px 0 rgba(0, 0, 0, 0.37);
+  transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+.glass-panel:hover {
+  border-color: rgba(255, 255, 255, 0.15);
+  box-shadow: 0 12px 40px 0 rgba(0, 0, 0, 0.5);
+}
+
+/* Glass panel glow variants */
+.glass-glow-primary {
+  box-shadow: 0 8px 32px 0 rgba(0, 0, 0, 0.37), 0 0 24px 0 var(--glass-glow-primary);
+}
+
+.glass-glow-accent {
+  box-shadow: 0 8px 32px 0 rgba(0, 0, 0, 0.37), 0 0 24px 0 var(--glass-glow-accent);
+}
+
+/* Active Pulsing Indicator */
+.pulse-glow {
+  position: relative;
+}
+
+.pulse-glow::before {
+  content: '';
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  width: 100%;
+  height: 100%;
+  border-radius: 9999px;
+  background-color: var(--accent);
+  opacity: 0.4;
+  animation: pulse-ring 2s cubic-bezier(0.4, 0, 0.6, 1) infinite;
+  z-index: -1;
+}
+
+@keyframes pulse-ring {
+  0% {
+    transform: translate(-50%, -50%) scale(0.9);
+    opacity: 0.4;
+  }
+  100% {
+    transform: translate(-50%, -50%) scale(2.2);
+    opacity: 0;
+  }
+}
+
+/* Glowing text highlight */
+.text-glow-accent {
+  text-shadow: 0 0 12px rgba(13, 148, 136, 0.6);
+}
+
+.text-glow-primary {
+  text-shadow: 0 0 12px rgba(124, 58, 237, 0.6);
+}
+
+/* Circular Progress Dash Animation */
+.progress-ring__circle {
+  transition: stroke-dashoffset 0.35s;
+  transform: rotate(-90deg);
+  transform-origin: 50% 50%;
+}
+
+/* Drawer / Modal Slide In */
+.drawer-slide-in {
+  animation: slide-in 0.4s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+@keyframes slide-in {
+  from {
+    transform: translateX(100%);
+  }
+  to {
+    transform: translateX(0);
+  }
+}
+
+/* Card hover animation details */
+.hover-scale {
+  transition: transform 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+}
+.hover-scale:hover {
+  transform: translateY(-2px) scale(1.01);
+}
+
+/* Glass Button Styles */
+.btn-glass {
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid var(--glass-border);
+  backdrop-filter: blur(8px);
+  transition: all 0.2s ease-in-out;
+}
+
+.btn-glass:hover {
+  background: rgba(255, 255, 255, 0.1);
+  border-color: rgba(255, 255, 255, 0.2);
+  color: var(--text-primary);
+}
+
+.btn-glass-primary {
+  background: rgba(124, 58, 237, 0.15);
+  border: 1px solid rgba(124, 58, 237, 0.3);
+  backdrop-filter: blur(8px);
+  color: hsl(262 90% 80%);
+  transition: all 0.2s ease-in-out;
+}
+
+.btn-glass-primary:hover {
+  background: rgba(124, 58, 237, 0.3);
+  border-color: rgba(124, 58, 237, 0.5);
+  color: var(--text-primary);
+  box-shadow: 0 0 15px rgba(124, 58, 237, 0.2);
+}
+
+.btn-glass-accent {
+  background: rgba(13, 148, 136, 0.15);
+  border: 1px solid rgba(13, 148, 136, 0.3);
+  backdrop-filter: blur(8px);
+  color: hsl(171 90% 80%);
+  transition: all 0.2s ease-in-out;
+}
+
+.btn-glass-accent:hover {
+  background: rgba(13, 148, 136, 0.3);
+  border-color: rgba(13, 148, 136, 0.5);
+  color: var(--text-primary);
+  box-shadow: 0 0 15px rgba(13, 148, 136, 0.2);
+}
+
+/* Utility Background Gradients */
+.bg-gradient-radial-dark {
+  background: radial-gradient(circle at top, hsl(240 10% 12%) 0%, var(--background) 70%);
+}

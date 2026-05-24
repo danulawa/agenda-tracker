@@ -1,0 +1,153 @@
+{% extends "base.html" %}
+
+{% block title %}Sign In - AgendaTrack{% endblock %}
+
+{% block content %}
+<div class="flex-grow flex items-center justify-center py-12 px-4 sm:px-6 lg:px-8">
+    <div class="max-w-md w-full space-y-8 glass-panel p-8 rounded-2xl relative overflow-hidden">
+        <!-- Background accent ambient glow -->
+        <div class="absolute -top-12 -left-12 w-32 h-32 bg-primary/20 rounded-full blur-2xl"></div>
+        <div class="absolute -bottom-12 -right-12 w-32 h-32 bg-accent/20 rounded-full blur-2xl"></div>
+
+        <!-- Header -->
+        <div class="text-center">
+            <h2 class="text-3xl font-extrabold font-heading text-white tracking-tight">Admin Portal</h2>
+            <p class="mt-2 text-sm text-text-secondary">Sign in to control and manage live tracking</p>
+        </div>
+
+        <!-- Authentication Tabs -->
+        <div class="flex border-b border-surface-border">
+            <button id="tab-email" onclick="switchTab('email')" class="flex-1 pb-3 text-sm font-semibold border-b-2 border-accent text-white transition-all">
+                Password Login
+            </button>
+            <button id="tab-google" onclick="switchTab('google')" class="flex-1 pb-3 text-sm font-semibold border-b-2 border-transparent text-text-secondary hover:text-white transition-all">
+                Google Single Sign-On
+            </button>
+        </div>
+
+        <!-- Error/Info Alerts -->
+        <div id="alert-container" class="hidden rounded-lg p-4 text-sm glass-panel border-red-500/30 text-red-200 bg-red-950/20">
+            <span id="alert-message">Error message details here.</span>
+        </div>
+
+        <!-- Email/Password Login Form -->
+        <form id="email-form" onsubmit="handleEmailLogin(event)" class="mt-6 space-y-4">
+            <div>
+                <label for="email-address" class="block text-xs font-semibold text-text-secondary uppercase tracking-wider mb-2">Email Address</label>
+                <input id="email-address" name="email" type="email" autocomplete="email" required 
+                       class="w-full px-4 py-3 bg-surface/50 border border-surface-border rounded-xl text-white placeholder-text-secondary/50 focus:outline-none focus:border-primary transition-colors text-sm" 
+                       placeholder="admin@agendatrack.local">
+            </div>
+            <div>
+                <label for="password" class="block text-xs font-semibold text-text-secondary uppercase tracking-wider mb-2">Password</label>
+                <input id="password" name="password" type="password" autocomplete="current-password" required 
+                       class="w-full px-4 py-3 bg-surface/50 border border-surface-border rounded-xl text-white placeholder-text-secondary/50 focus:outline-none focus:border-primary transition-colors text-sm" 
+                       placeholder="••••••••">
+            </div>
+            
+            <div class="pt-2">
+                <button type="submit" id="btn-submit" class="w-full btn-glass-primary py-3 px-4 rounded-xl text-sm font-semibold flex items-center justify-center space-x-2">
+                    <span>Sign In to Dashboard</span>
+                </button>
+            </div>
+        </form>
+
+        <!-- Google OAuth Form -->
+        <div id="google-pane" class="hidden mt-6 space-y-6">
+            <p class="text-xs text-center text-text-secondary">
+                Authorize using your verified organization Google account through Supabase OAuth.
+            </p>
+            <button onclick="handleGoogleLogin()" class="w-full btn-glass hover:bg-white/5 py-3.5 px-4 rounded-xl text-sm font-semibold flex items-center justify-center space-x-3 transition-all">
+                <svg class="w-5 h-5" viewBox="0 0 24 24" width="24" height="24" xmlns="http://www.w3.org/2000/svg">
+                    <g transform="matrix(1, 0, 0, 1, 0, 0)">
+                        <path d="M21.35,11.1H12v2.7h5.38C16.88,16.27,14.65,18,12,18c-3.31,0-6-2.69-6-6s2.69-6,6-6c1.47,0,2.81,0.53,3.87,1.43l2.02-2.02C16.21,3.77,14.22,3,12,3c-4.97,0-9,4.03-9,9s4.03,9,9,9c4.97,0,9-3.87,9-9C21,11.75,20.89,11.45,21.35,11.1Z" fill="#FFF"/>
+                    </g>
+                </svg>
+                <span>Continue with Google</span>
+            </button>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+    // Enforce guest status: if already logged in, redirect to admin panel
+    window.addEventListener('DOMContentLoaded', async () => {
+        await Auth.enforceGuest();
+    });
+
+    // Tab switcher logic
+    function switchTab(type) {
+        const tabEmail = document.getElementById('tab-email');
+        const tabGoogle = document.getElementById('tab-google');
+        const emailForm = document.getElementById('email-form');
+        const googlePane = document.getElementById('google-pane');
+        const alertBox = document.getElementById('alert-container');
+        
+        // Clear old alerts
+        alertBox.classList.add('hidden');
+
+        if (type === 'email') {
+            tabEmail.className = "flex-1 pb-3 text-sm font-semibold border-b-2 border-accent text-white transition-all";
+            tabGoogle.className = "flex-1 pb-3 text-sm font-semibold border-b-2 border-transparent text-text-secondary hover:text-white transition-all";
+            emailForm.classList.remove('hidden');
+            googlePane.classList.add('hidden');
+        } else {
+            tabGoogle.className = "flex-1 pb-3 text-sm font-semibold border-b-2 border-accent text-white transition-all";
+            tabEmail.className = "flex-1 pb-3 text-sm font-semibold border-b-2 border-transparent text-text-secondary hover:text-white transition-all";
+            emailForm.classList.add('hidden');
+            googlePane.classList.remove('hidden');
+        }
+    }
+
+    // Handle standard credentials login
+    async function handleEmailLogin(e) {
+        e.preventDefault();
+        const email = document.getElementById('email-address').value;
+        const password = document.getElementById('password').value;
+        const submitBtn = document.getElementById('btn-submit');
+        const alertBox = document.getElementById('alert-container');
+        const alertMsg = document.getElementById('alert-message');
+
+        // Loading UI state
+        submitBtn.disabled = true;
+        submitBtn.innerHTML = `
+            <svg class="animate-spin -ml-1 mr-3 h-5 w-5 text-white" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
+                <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+                <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
+            </svg>
+            <span>Logging in...</span>
+        `;
+        alertBox.classList.add('hidden');
+
+        const response = await Auth.loginWithEmail(email, password);
+
+        if (response.success) {
+            submitBtn.innerHTML = `
+                <svg class="h-5 w-5 text-accent animate-bounce mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="3" d="M5 13l4 4L19 7"></path>
+                </svg>
+                <span class="text-accent">Access Granted!</span>
+            `;
+            // Brief pause for positive visual confirmation
+            setTimeout(() => {
+                window.location.href = "/admin";
+            }, 800);
+        } else {
+            // Restore button state
+            submitBtn.disabled = false;
+            submitBtn.innerHTML = `<span>Sign In to Dashboard</span>`;
+            
+            // Show errors
+            alertMsg.textContent = response.error;
+            alertBox.classList.remove('hidden');
+        }
+    }
+
+    // Google Sign In
+    async function handleGoogleLogin() {
+        await Auth.loginWithGoogle();
+    }
+</script>
+{% endblock %}

@@ -1,0 +1,161 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{% block title %}Live Agenda Tracker{% endblock %}</title>
+    
+    <!-- SEO Meta Tags -->
+    <meta name="description" content="Premium real-time agenda tracker with high-fidelity glassmorphic interface, dark theme space aesthetics, and manual/automatic timing controls.">
+    <meta name="author" content="Antigravity Web Engine">
+    
+    <!-- Inject Supabase Environment Secrets Dynamically -->
+    <meta name="supabase-url" content="{{ supabase_url }}">
+    <meta name="supabase-anon-key" content="{{ supabase_anon_key }}">
+    
+    <!-- Premium Google Typography -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Outfit:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    
+    <!-- Official Tailwind CSS Play CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    
+    <!-- Advanced HSL Tailwind Color Mapping Integration -->
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        primary: 'hsl(var(--primary-raw) / <alpha-value>)',
+                        secondary: 'hsl(var(--secondary-raw) / <alpha-value>)',
+                        accent: 'hsl(var(--accent-raw) / <alpha-value>)',
+                        surface: 'hsl(var(--surface-raw) / <alpha-value>)',
+                        'surface-border': 'hsl(var(--surface-border-raw) / <alpha-value>)',
+                        'text-primary': 'hsl(var(--text-primary-raw) / <alpha-value>)',
+                        'text-secondary': 'hsl(var(--text-secondary-raw) / <alpha-value>)',
+                    },
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                        heading: ['Outfit', 'sans-serif'],
+                    }
+                }
+            }
+        }
+    </script>
+    
+    <!-- Official Supabase JS SDK Client CDN -->
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    
+    <!-- Local Custom Stylesheet -->
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+    
+    {% block head %}{% endblock %}
+</head>
+<body class="bg-gradient-radial-dark min-h-screen text-text-primary flex flex-col antialiased">
+
+    <!-- Premium Navigation Bar -->
+    <header class="sticky top-0 z-40 w-full glass-panel border-b border-surface-border">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+            <div class="flex items-center justify-between h-16">
+                <!-- Title & Branding -->
+                <div class="flex items-center space-x-3">
+                    <div class="w-8 h-8 rounded-lg bg-gradient-to-tr from-primary to-accent flex items-center justify-center shadow-lg shadow-primary/20">
+                        <svg class="w-5 h-5 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"></path>
+                        </svg>
+                    </div>
+                    <a href="/" class="text-xl font-extrabold tracking-tight font-heading bg-gradient-to-r from-text-primary to-text-secondary bg-clip-text text-transparent">
+                        Agenda<span class="text-accent text-glow-accent">Track</span>
+                    </a>
+                </div>
+                
+                <!-- Dynamic Navigation Links -->
+                <nav class="flex items-center space-x-1 sm:space-x-4">
+                    <a href="/" id="nav-live" class="px-3 py-2 rounded-lg text-sm font-medium transition-colors hover:text-white text-text-secondary">
+                        Live Agenda
+                    </a>
+                    <a href="/admin" id="nav-admin" class="px-3 py-2 rounded-lg text-sm font-medium transition-colors hover:text-white text-text-secondary hidden admin-link">
+                        Admin Panel
+                    </a>
+                    <a href="/admin/manage" id="nav-manage" class="px-3 py-2 rounded-lg text-sm font-medium transition-colors hover:text-white text-text-secondary hidden admin-link">
+                        Manage Items
+                    </a>
+                    
+                    <!-- Login / Logout Actions -->
+                    <div id="auth-nav-container">
+                        <a href="/login" id="nav-login" class="btn-glass px-4 py-2 rounded-lg text-sm font-medium flex items-center space-x-2">
+                            <span>Admin Sign In</span>
+                        </a>
+                        <button onclick="Auth.logout()" id="nav-logout" class="btn-glass-primary px-4 py-2 rounded-lg text-sm font-medium hidden items-center space-x-2">
+                            <span id="logout-user-email" class="max-w-[120px] truncate mr-1 opacity-80 hidden sm:inline">Admin</span>
+                            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1"></path>
+                            </svg>
+                        </button>
+                    </div>
+                </nav>
+            </div>
+        </div>
+    </header>
+
+    <!-- Main Content Area -->
+    <main class="flex-grow max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-8 flex flex-col justify-start">
+        {% block content %}{% endblock %}
+    </main>
+
+    <!-- Footer -->
+    <footer class="w-full py-6 mt-12 border-t border-surface-border text-center text-xs text-text-secondary glass-panel">
+        <div class="max-w-7xl mx-auto px-4 flex flex-col sm:flex-row justify-between items-center space-y-2 sm:space-y-0">
+            <p>&copy; 2026 AgendaTrack Engine. Designed to wow in dark space themes.</p>
+            <p class="flex items-center space-x-2">
+                <span class="inline-block w-2.5 h-2.5 rounded-full bg-accent pulse-glow"></span>
+                <span>Active Tracking Live Services</span>
+            </p>
+        </div>
+    </footer>
+
+    <!-- Local Authentication Script Wrapper -->
+    <script src="{{ url_for('static', filename='js/auth.js') }}"></script>
+    
+    <script>
+        // Set active nav link highlight
+        const currentPath = window.location.pathname;
+        if (currentPath === '/') document.getElementById('nav-live').classList.add('text-accent', 'font-semibold');
+        if (currentPath === '/admin') document.getElementById('nav-admin')?.classList.add('text-accent', 'font-semibold');
+        if (currentPath === '/admin/manage') document.getElementById('nav-manage')?.classList.add('text-accent', 'font-semibold');
+        
+        // Dynamically adjust header items depending on auth state
+        async function updateNavAuthUI() {
+            const loggedIn = await Auth.checkSession();
+            const adminLinks = document.querySelectorAll('.admin-link');
+            const loginButton = document.getElementById('nav-login');
+            const logoutButton = document.getElementById('nav-logout');
+            const userLabel = document.getElementById('logout-user-email');
+            
+            if (loggedIn) {
+                // Show admin links
+                adminLinks.forEach(el => el.classList.remove('hidden'));
+                // Swap auth buttons
+                if (loginButton) loginButton.classList.add('hidden');
+                if (logoutButton) logoutButton.classList.remove('hidden');
+                // Set user email inside logout
+                if (userLabel) {
+                    userLabel.textContent = Auth.getUserEmail();
+                }
+            } else {
+                // Hide admin links
+                adminLinks.forEach(el => el.classList.add('hidden'));
+                // Swap auth buttons
+                if (loginButton) loginButton.classList.remove('hidden');
+                if (logoutButton) logoutButton.classList.add('hidden');
+            }
+        }
+        
+        // Run immediately
+        updateNavAuthUI();
+    </script>
+
+    {% block scripts %}{% endblock %}
+</body>
+</html>

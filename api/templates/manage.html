@@ -1,0 +1,363 @@
+{% extends "base.html" %}
+
+{% block title %}Manage Agenda - AgendaTrack{% endblock %}
+
+{% block content %}
+<div class="max-w-6xl mx-auto space-y-8 relative">
+    <div class="absolute top-0 left-1/4 w-80 h-80 bg-primary/5 rounded-full blur-3xl pointer-events-none"></div>
+
+    <!-- Header & Action Bar -->
+    <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
+        <div>
+            <h1 class="text-3xl font-extrabold font-heading text-white tracking-tight">Agenda Database Manager</h1>
+            <p class="text-text-secondary text-sm">Create, modify, and delete agenda events inside PostgreSQL</p>
+        </div>
+        <button onclick="openDrawer('create')" class="btn-glass-accent py-3 px-5 rounded-xl text-sm font-semibold flex items-center space-x-2 shadow-lg shadow-accent/15 hover:scale-[1.02] active:scale-95 transition-all">
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M12 4v16m8-8H4"></path>
+            </svg>
+            <span>Add Session</span>
+        </button>
+    </div>
+
+    <!-- Agenda Table Card List -->
+    <div class="glass-panel rounded-2xl overflow-hidden border border-surface-border shadow-2xl">
+        <div class="overflow-x-auto">
+            <table class="w-full text-left border-collapse">
+                <thead>
+                    <tr class="bg-surface/50 border-b border-surface-border text-xs uppercase tracking-wider font-semibold text-text-secondary">
+                        <th class="py-4 px-6">Session Details</th>
+                        <th class="py-4 px-6 hidden sm:table-cell">Start Time</th>
+                        <th class="py-4 px-6 hidden sm:table-cell">End Time</th>
+                        <th class="py-4 px-6 hidden md:table-cell">Duration</th>
+                        <th class="py-4 px-6 text-right">Actions</th>
+                    </tr>
+                </thead>
+                <tbody id="agenda-table-body" class="divide-y divide-surface-border text-sm">
+                    <!-- Rendered dynamically by script -->
+                    <tr>
+                        <td colspan="5" class="py-12 text-center text-text-secondary italic">Loading agenda records...</td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <!-- Dynamic Overlay Slide-Over Drawer Modal -->
+    <div id="drawer-container" class="fixed inset-0 z-50 overflow-hidden hidden" aria-labelledby="slide-over-title" role="dialog" aria-modal="true">
+        <div class="absolute inset-0 overflow-hidden">
+            <!-- Glass Overlay background -->
+            <div onclick="closeDrawer()" class="absolute inset-0 bg-black/60 backdrop-blur-sm transition-opacity" aria-hidden="true"></div>
+
+            <div class="pointer-events-none fixed inset-y-0 right-0 flex max-w-full pl-10">
+                <div class="pointer-events-auto w-screen max-w-md drawer-slide-in">
+                    <div class="flex h-full flex-col overflow-y-scroll bg-surface border-l border-surface-border py-6 shadow-2xl">
+                        <!-- Drawer Header -->
+                        <div class="px-6 border-b border-surface-border pb-4 flex items-center justify-between">
+                            <h2 id="drawer-title" class="text-xl font-bold font-heading text-white">Add Agenda Item</h2>
+                            <button onclick="closeDrawer()" class="text-text-secondary hover:text-white rounded-lg p-1.5 hover:bg-surface-border transition-all">
+                                <svg class="h-6 w-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path>
+                                </svg>
+                            </button>
+                        </div>
+
+                        <!-- Error Banner Inside Drawer -->
+                        <div class="px-6 mt-4 hidden" id="drawer-alert-container">
+                            <div class="p-3.5 rounded-lg border border-red-500/20 bg-red-950/20 text-red-200 text-xs">
+                                <span id="drawer-alert-msg">Validation error details.</span>
+                            </div>
+                        </div>
+
+                        <!-- Drawer Form -->
+                        <form id="drawer-form" onsubmit="handleFormSubmit(event)" class="flex-1 px-6 py-6 space-y-5">
+                            <input type="hidden" id="item-id">
+                            
+                            <div>
+                                <label for="item-name" class="block text-xs font-semibold text-text-secondary uppercase tracking-wider mb-2">Session Title</label>
+                                <input type="text" id="item-name" required 
+                                       class="w-full px-4 py-3 bg-background/50 border border-surface-border rounded-xl text-white focus:outline-none focus:border-accent transition-colors text-sm"
+                                       placeholder="e.g., Opening Keynote">
+                            </div>
+
+                            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                                <div>
+                                    <label for="item-start" class="block text-xs font-semibold text-text-secondary uppercase tracking-wider mb-2">Start Time</label>
+                                    <input type="datetime-local" id="item-start" required 
+                                           class="w-full px-3 py-3 bg-background/50 border border-surface-border rounded-xl text-white focus:outline-none focus:border-accent transition-colors text-xs">
+                                </div>
+                                <div>
+                                    <label for="item-end" class="block text-xs font-semibold text-text-secondary uppercase tracking-wider mb-2">End Time</label>
+                                    <input type="datetime-local" id="item-end" required 
+                                           class="w-full px-3 py-3 bg-background/50 border border-surface-border rounded-xl text-white focus:outline-none focus:border-accent transition-colors text-xs">
+                                </div>
+                            </div>
+
+                            <div>
+                                <label for="item-desc" class="block text-xs font-semibold text-text-secondary uppercase tracking-wider mb-2">Description</label>
+                                <textarea id="item-desc" rows="5" 
+                                          class="w-full px-4 py-3 bg-background/50 border border-surface-border rounded-xl text-white focus:outline-none focus:border-accent transition-colors text-sm resize-none"
+                                          placeholder="Enter brief details regarding speaker bios or session goals..."></textarea>
+                            </div>
+
+                            <div class="pt-6 border-t border-surface-border flex items-center justify-end gap-3">
+                                <button type="button" onclick="closeDrawer()" class="btn-glass px-4 py-2.5 rounded-xl text-xs font-bold uppercase tracking-wider">
+                                    Cancel
+                                </button>
+                                <button type="submit" id="drawer-submit-btn" class="btn-glass-accent px-5 py-2.5 rounded-xl text-xs font-bold uppercase tracking-wider">
+                                    Save Session
+                                </button>
+                            </div>
+                        </form>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+    // Enforce active login session on load
+    window.addEventListener('DOMContentLoaded', async () => {
+        await Auth.enforceAuth();
+        fetchItemsList();
+    });
+
+    let cachedItems = [];
+
+    // Helper: format full display time (e.g., May 24, 12:00 PM)
+    function formatFullDateTime(isoString) {
+        if (!isoString) return '';
+        const d = new Date(isoString);
+        return d.toLocaleDateString([], { month: 'short', day: 'numeric' }) + ", " + d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+    }
+
+    // Helper: Convert UTC ISO dates to Local inputs values (required for HTML datetime-local compatibility!)
+    function convertUTCToLocalInput(isoString) {
+        if (!isoString) return '';
+        const date = new Date(isoString);
+        
+        // Formats: YYYY-MM-DDThh:mm
+        const tzOffset = date.getTimezoneOffset() * 60000; // offset in milliseconds
+        const localISOTime = (new Date(date.getTime() - tzOffset)).toISOString().slice(0, 16);
+        return localISOTime;
+    }
+
+    // Fetch and populate database items
+    async function fetchItemsList() {
+        try {
+            const headers = await Auth.getAuthHeaders();
+            const res = await fetch('/api/admin/items', { headers: headers });
+            
+            if (!res.ok) throw new Error("Database fetch failed");
+            
+            const items = await res.json();
+            cachedItems = items;
+            renderTableBody(items);
+
+        } catch (e) {
+            console.error(e);
+            document.getElementById('agenda-table-body').innerHTML = `
+                <tr>
+                    <td colspan="5" class="py-12 text-center text-red-300 font-semibold italic">Failed to sync database. Is Postgres running?</td>
+                </tr>
+            `;
+        }
+    }
+
+    // Render database lists
+    function renderTableBody(items) {
+        const body = document.getElementById('agenda-table-body');
+        
+        if (!items || items.length === 0) {
+            body.innerHTML = `
+                <tr>
+                    <td colspan="5" class="py-12 text-center text-text-secondary italic">No sessions found in the database. Get started by adding a session!</td>
+                </tr>
+            `;
+            return;
+        }
+
+        body.innerHTML = items.map(item => {
+            const durationMs = new Date(item.end_time) - new Date(item.start_time);
+            const durationMin = Math.round(durationMs / 60000);
+            
+            return `
+                <tr class="hover:bg-surface/30 transition-colors">
+                    <td class="py-4 px-6">
+                        <div class="space-y-1 font-heading">
+                            <span class="text-sm font-bold text-white block">${item.name}</span>
+                            <span class="text-xs text-text-secondary line-clamp-1 max-w-[280px] sm:max-w-md font-sans font-light">
+                                ${item.description || 'No description provided.'}
+                            </span>
+                        </div>
+                    </td>
+                    <td class="py-4 px-6 text-xs text-text-secondary hidden sm:table-cell font-mono">
+                        ${formatFullDateTime(item.start_time)}
+                    </td>
+                    <td class="py-4 px-6 text-xs text-text-secondary hidden sm:table-cell font-mono">
+                        ${formatFullDateTime(item.end_time)}
+                    </td>
+                    <td class="py-4 px-6 text-xs text-text-secondary hidden md:table-cell font-semibold text-accent">
+                        ${durationMin} mins
+                    </td>
+                    <td class="py-4 px-6 text-right whitespace-nowrap">
+                        <div class="flex items-center justify-end space-x-2">
+                            <button onclick="openDrawer('edit', ${item.id})" class="btn-glass p-2 rounded-lg text-text-secondary hover:text-accent hover:border-accent/40 transition-colors">
+                                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z"></path>
+                                </svg>
+                            </button>
+                            <button onclick="deleteSession(${item.id})" class="btn-glass p-2 rounded-lg text-text-secondary hover:text-red-400 hover:border-red-400/40 transition-colors">
+                                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"></path>
+                                </svg>
+                            </button>
+                        </div>
+                    </td>
+                </tr>
+            `;
+        }).join('');
+    }
+
+    // Modal drawer operations
+    function openDrawer(mode, id = null) {
+        const container = document.getElementById('drawer-container');
+        const title = document.getElementById('drawer-title');
+        const alertBox = document.getElementById('drawer-alert-container');
+        
+        // Form inputs
+        const inputId = document.getElementById('item-id');
+        const inputName = document.getElementById('item-name');
+        const inputStart = document.getElementById('item-start');
+        const inputEnd = document.getElementById('item-end');
+        const inputDesc = document.getElementById('item-desc');
+
+        // Reset forms
+        alertBox.classList.add('hidden');
+        document.getElementById('drawer-form').reset();
+
+        if (mode === 'create') {
+            title.textContent = "Create New Session";
+            inputId.value = "";
+            
+            // Propose dynamic starting dates matching CURRENT LOCAL timing rounded to next 30 minutes!
+            const now = new Date();
+            now.setMinutes(Math.ceil(now.getMinutes() / 30) * 30, 0, 0);
+            inputStart.value = convertUTCToLocalInput(now.toISOString());
+            
+            const oneHourLater = new Date(now.getTime() + 3600000);
+            inputEnd.value = convertUTCToLocalInput(oneHourLater.toISOString());
+        } else {
+            title.textContent = "Edit Session Details";
+            
+            // Locate session data
+            const item = cachedItems.find(x => x.id === id);
+            if (!item) return;
+
+            inputId.value = item.id;
+            inputName.value = item.name;
+            inputStart.value = convertUTCToLocalInput(item.start_time);
+            inputEnd.value = convertUTCToLocalInput(item.end_time);
+            inputDesc.value = item.description || "";
+        }
+
+        container.classList.remove('hidden');
+    }
+
+    function closeDrawer() {
+        document.getElementById('drawer-container').classList.add('hidden');
+    }
+
+    // Handles form creation/updates
+    async function handleFormSubmit(e) {
+        e.preventDefault();
+        
+        const alertBox = document.getElementById('drawer-alert-container');
+        const alertMsg = document.getElementById('drawer-alert-msg');
+        
+        const id = document.getElementById('item-id').value;
+        const name = document.getElementById('item-name').value;
+        const startLocal = document.getElementById('item-start').value;
+        const endLocal = document.getElementById('item-end').value;
+        const description = document.getElementById('item-desc').value;
+
+        // Perform validations
+        const startDate = new Date(startLocal);
+        const endDate = new Date(endLocal);
+        
+        if (endDate <= startDate) {
+            alertMsg.textContent = "Session invalid: End time must be strictly after start time.";
+            alertBox.classList.remove('hidden');
+            return;
+        }
+
+        // Prepare JSON payload. Convert datetime-local entries to clean standards
+        const payload = {
+            name: name,
+            start_time: startDate.toISOString(),
+            end_time: endDate.toISOString(),
+            description: description
+        };
+
+        try {
+            const headers = await Auth.getAuthHeaders();
+            let url = '/api/admin/items';
+            let method = 'POST';
+
+            if (id) {
+                url = `/api/admin/items/${id}`;
+                method = 'PUT';
+            }
+
+            const res = await fetch(url, {
+                method: method,
+                headers: headers,
+                body: JSON.stringify(payload)
+            });
+
+            if (!res.ok) {
+                const err = await res.json();
+                throw new Error(err.message || "Failed to commit record updates");
+            }
+            
+            // Success
+            closeDrawer();
+            fetchItemsList();
+
+        } catch (e) {
+            alertMsg.textContent = e.message;
+            alertBox.classList.remove('hidden');
+        }
+    }
+
+    // Handle Safe Delete Commands
+    async function deleteSession(id) {
+        const item = cachedItems.find(x => x.id === id);
+        if (!item) return;
+
+        const confirmation = confirm(`Are you absolutely sure you want to permanently delete "${item.name}"?`);
+        if (!confirmation) return;
+
+        try {
+            const headers = await Auth.getAuthHeaders();
+            const res = await fetch(`/api/admin/items/${id}`, {
+                method: 'DELETE',
+                headers: headers
+            });
+
+            if (!res.ok) {
+                const err = await res.json();
+                throw new Error(err.message || "Failed to execute database delete command");
+            }
+
+            // Success
+            fetchItemsList();
+        } catch (e) {
+            alert(`Delete operation failed: ${e.message}`);
+        }
+    }
+</script>
+{% endblock %}

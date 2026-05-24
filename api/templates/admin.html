@@ -1,0 +1,336 @@
+{% extends "base.html" %}
+
+{% block title %}Admin Panel - AgendaTrack{% endblock %}
+
+{% block content %}
+<div class="max-w-5xl mx-auto space-y-8 relative">
+    <div class="absolute top-0 right-1/4 w-80 h-80 bg-accent/5 rounded-full blur-3xl pointer-events-none"></div>
+
+    <!-- Header Panel -->
+    <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
+        <div>
+            <h1 class="text-3xl font-extrabold font-heading text-white tracking-tight">Admin Control Dashboard</h1>
+            <p class="text-text-secondary text-sm">Orchestrate session flows and trigger manual timing overrides</p>
+        </div>
+        <div class="flex items-center space-x-3">
+            <a href="/admin/manage" class="btn-glass px-4 py-2.5 rounded-xl text-xs font-bold tracking-wide uppercase flex items-center space-x-1.5">
+                <svg class="w-4 h-4 text-text-secondary" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6V4m0 2a2 2 0 100 4m0-4a2 2 0 110 4m-6 8a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4m6 6v10m6-2a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4"></path>
+                </svg>
+                <span>Manage Agenda Database</span>
+            </a>
+        </div>
+    </div>
+
+    <!-- Mode Configuration Card -->
+    <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
+        <!-- System Status Gauge -->
+        <div class="glass-panel p-6 rounded-2xl flex flex-col justify-between relative overflow-hidden">
+            <div class="space-y-2">
+                <span class="text-xs uppercase font-semibold text-text-secondary tracking-widest">Active Mode</span>
+                <h3 id="sys-mode-label" class="text-2xl font-bold font-heading text-white uppercase flex items-center gap-2">
+                    Auto-Syncing
+                </h3>
+                <p id="sys-mode-desc" class="text-xs text-text-secondary">
+                    Agenda is strictly matching current clock times.
+                </p>
+            </div>
+            
+            <div class="mt-6 pt-4 border-t border-surface-border flex items-center justify-between">
+                <span class="text-xs text-text-secondary">System Pulse</span>
+                <span class="flex items-center text-xs font-semibold text-accent" id="sys-pulse">
+                    <span class="w-2 h-2 rounded-full bg-accent mr-2 pulse-glow"></span>
+                    Operational
+                </span>
+            </div>
+        </div>
+
+        <!-- Mode Toggle Trigger Card -->
+        <div class="md:col-span-2 glass-panel p-6 rounded-2xl flex flex-col justify-between">
+            <div class="space-y-2">
+                <h3 class="text-lg font-bold font-heading text-white">Select Operation Flow</h3>
+                <p class="text-xs text-text-secondary">
+                    Enable <strong>Automatic Sync</strong> to align sessions with time intervals, or switch to <strong>Manual Override</strong> to force specific sessions live.
+                </p>
+            </div>
+
+            <div class="grid grid-cols-2 gap-4 mt-6">
+                <button onclick="toggleSystemMode('auto')" id="btn-mode-auto" class="py-3 px-4 rounded-xl text-sm font-semibold flex items-center justify-center space-x-2 border transition-all">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"></path>
+                    </svg>
+                    <span>Automatic Mode</span>
+                </button>
+                <button onclick="toggleSystemMode('manual')" id="btn-mode-manual" class="py-3 px-4 rounded-xl text-sm font-semibold flex items-center justify-center space-x-2 border transition-all">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 15l-2 5L9 9l11 4-5 2zm0 0l5 5M7.188 2.239l.777 2.897M5.136 7.965l-2.898-.777M13.95 4.05l-2.122 2.122m-5.657 5.656l-2.12 2.122"></path>
+                    </svg>
+                    <span>Manual Override</span>
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Stepper & Quick-Select Panel -->
+    <div class="grid grid-cols-1 lg:grid-cols-3 gap-8">
+        <!-- Interactive Manual Stepper Panel -->
+        <div class="glass-panel p-6 rounded-3xl flex flex-col justify-between gap-6 relative overflow-hidden">
+            <div id="lock-overlay" class="absolute inset-0 bg-secondary/80 backdrop-blur-[2px] z-10 flex flex-col items-center justify-center text-center p-6 transition-all duration-300">
+                <svg class="w-10 h-10 text-text-secondary mb-3 opacity-60" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"></path>
+                </svg>
+                <span class="text-sm font-bold text-white mb-1">Manual Controls Locked</span>
+                <span class="text-xs text-text-secondary max-w-[200px]">Unlock manual controls by switching system mode above.</span>
+            </div>
+
+            <div class="space-y-4">
+                <h3 class="text-lg font-bold font-heading text-white flex items-center gap-2">
+                    <span>Manual Stepper Controls</span>
+                </h3>
+                <p class="text-xs text-text-secondary">
+                    Force step backwards or forwards through the chronologically sorted agenda timeline.
+                </p>
+            </div>
+
+            <!-- Stepper controls -->
+            <div class="flex items-center justify-between gap-4 py-4">
+                <button onclick="triggerStep('backward')" class="flex-1 btn-glass hover:bg-white/5 py-4 rounded-2xl flex flex-col items-center justify-center gap-1 group active:scale-95 transition-all">
+                    <svg class="w-6 h-6 text-text-secondary group-hover:text-accent transition-colors" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M15 19l-7-7 7-7"></path>
+                    </svg>
+                    <span class="text-[10px] uppercase font-bold text-text-secondary tracking-widest mt-1">Previous</span>
+                </button>
+                
+                <button onclick="triggerStep('forward')" class="flex-1 btn-glass hover:bg-white/5 py-4 rounded-2xl flex flex-col items-center justify-center gap-1 group active:scale-95 transition-all">
+                    <svg class="w-6 h-6 text-text-secondary group-hover:text-accent transition-colors" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M9 5l7 7-7 7"></path>
+                    </svg>
+                    <span class="text-[10px] uppercase font-bold text-text-secondary tracking-widest mt-1">Next Session</span>
+                </button>
+            </div>
+            
+            <div class="text-xs text-center text-text-secondary italic">
+                Stepping automatically switches focus inside user views.
+            </div>
+        </div>
+
+        <!-- Quick Select List Grid -->
+        <div class="lg:col-span-2 glass-panel p-6 rounded-3xl flex flex-col gap-4">
+            <div>
+                <h3 class="text-lg font-bold font-heading text-white">Quick-Select Live Override</h3>
+                <p class="text-xs text-text-secondary">Click on any session card below to instantly force it to become live on the public screen.</p>
+            </div>
+
+            <div id="quick-select-list" class="space-y-3 overflow-y-auto max-h-[350px] pr-1">
+                <!-- Rendered dynamically by script -->
+                <p class="text-text-secondary text-sm italic">Loading agenda list...</p>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+    // Enforce active administrator authentication session on load
+    window.addEventListener('DOMContentLoaded', async () => {
+        await Auth.enforceAuth();
+        initializeAdmin();
+    });
+
+    let localMode = 'auto';
+    let currentLiveId = null;
+    let agendaPollingInterval = null;
+
+    // Helper functions
+    function formatTime(isoString) {
+        if (!isoString) return '';
+        return new Date(isoString).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+    }
+
+    // Initialize administrator panels
+    function initializeAdmin() {
+        fetchAdminState();
+        // Sync states every 3 seconds
+        agendaPollingInterval = setInterval(fetchAdminState, 3000);
+    }
+
+    // Sync admin panels with state
+    async function fetchAdminState() {
+        try {
+            const res = await fetch('/api/live');
+            if (!res.ok) throw new Error("Synchronization failed");
+            const data = await res.json();
+            
+            localMode = data.state?.mode || 'auto';
+            currentLiveId = data.current_item?.id || null;
+            
+            // 1. Update Mode Control Displays
+            updateModeUI(localMode);
+
+            // 2. Fetch and render items in Quick-Select Panel
+            renderQuickSelectList(data.current_item, data.upcoming_items, data.past_items);
+
+        } catch (e) {
+            console.error("Admin sync failed:", e);
+        }
+    }
+
+    // Adjust mode cards styles
+    function updateModeUI(mode) {
+        const modeLabel = document.getElementById('sys-mode-label');
+        const modeDesc = document.getElementById('sys-mode-desc');
+        const pulse = document.getElementById('sys-pulse');
+        const autoBtn = document.getElementById('btn-mode-auto');
+        const manualBtn = document.getElementById('btn-mode-manual');
+        const lock = document.getElementById('lock-overlay');
+        
+        if (mode === 'auto') {
+            modeLabel.innerHTML = `
+                <span>Auto Mode</span>
+                <span class="inline-block w-2.5 h-2.5 rounded-full bg-accent pulse-glow"></span>
+            `;
+            modeDesc.textContent = "Tracker is aligned with server clock times.";
+            
+            // Highlight Auto button
+            autoBtn.className = "py-3 px-4 rounded-xl text-sm font-semibold flex items-center justify-center space-x-2 border border-accent/40 bg-accent/10 text-accent transition-all";
+            manualBtn.className = "py-3 px-4 rounded-xl text-sm font-semibold flex items-center justify-center space-x-2 border border-surface-border bg-surface/50 text-text-secondary hover:text-white transition-all";
+            
+            // Show lock overlay on stepping panel
+            lock.classList.remove('opacity-0', 'pointer-events-none');
+            lock.classList.add('opacity-100');
+        } else {
+            modeLabel.innerHTML = `
+                <span>Manual Mode</span>
+                <span class="inline-block w-2.5 h-2.5 rounded-full bg-primary pulse-glow"></span>
+            `;
+            modeDesc.textContent = "Administrators are overriding active sessions.";
+            
+            // Highlight Manual button
+            manualBtn.className = "py-3 px-4 rounded-xl text-sm font-semibold flex items-center justify-center space-x-2 border border-primary/40 bg-primary/10 text-primary transition-all";
+            autoBtn.className = "py-3 px-4 rounded-xl text-sm font-semibold flex items-center justify-center space-x-2 border border-surface-border bg-surface/50 text-text-secondary hover:text-white transition-all";
+            
+            // Hide lock overlay
+            lock.classList.add('opacity-0', 'pointer-events-none');
+            lock.classList.remove('opacity-100');
+        }
+    }
+
+    // Toggle backend system state mode
+    async function toggleSystemMode(targetMode) {
+        if (localMode === targetMode) return;
+        
+        try {
+            const headers = await Auth.getAuthHeaders();
+            const res = await fetch('/api/admin/set-mode', {
+                method: 'POST',
+                headers: headers,
+                body: JSON.stringify({ mode: targetMode })
+            });
+
+            if (!res.ok) {
+                const err = await res.json();
+                throw new Error(err.message || "Failed to toggle system mode");
+            }
+            
+            // Successful update
+            fetchAdminState();
+        } catch (e) {
+            alert(`Mode switch failed: ${e.message}`);
+        }
+    }
+
+    // Trigger step operations forward/backward
+    async function triggerStep(direction) {
+        try {
+            const headers = await Auth.getAuthHeaders();
+            const res = await fetch('/api/admin/step', {
+                method: 'POST',
+                headers: headers,
+                body: JSON.stringify({ direction: direction })
+            });
+
+            if (!res.ok) {
+                const err = await res.json();
+                throw new Error(err.message || "Failed to execute stepper command");
+            }
+            
+            // Successful step
+            fetchAdminState();
+        } catch (e) {
+            alert(`Stepper action failed: ${e.message}`);
+        }
+    }
+
+    // Trigger specific manual selection overrides
+    async function forceActiveSession(itemId) {
+        try {
+            const headers = await Auth.getAuthHeaders();
+            const res = await fetch('/api/admin/set-active-item', {
+                method: 'POST',
+                headers: headers,
+                body: JSON.stringify({ id: itemId })
+            });
+
+            if (!res.ok) {
+                const err = await res.json();
+                throw new Error(err.message || "Override failed");
+            }
+            
+            // Refresh
+            fetchAdminState();
+        } catch (e) {
+            alert(`Override execution failed: ${e.message}`);
+        }
+    }
+
+    // Render quick select lists
+    function renderQuickSelectList(current, upcoming, past) {
+        const container = document.getElementById('quick-select-list');
+        
+        // Re-construct the chronological full list
+        const fullList = [];
+        if (past) fullList.push(...[...past].reverse()); // Reverse past to align chronologically
+        if (current) fullList.push(current);
+        if (upcoming) fullList.push(...upcoming);
+
+        if (fullList.length === 0) {
+            container.innerHTML = `
+                <div class="glass-panel p-6 rounded-2xl border-dashed border-surface-border text-center">
+                    <p class="text-text-secondary text-sm italic">No agenda sessions in database yet. Add items in Manage page.</p>
+                </div>
+            `;
+            return;
+        }
+
+        container.innerHTML = fullList.map(item => {
+            const isLive = current && current.id === item.id;
+            
+            return `
+                <div class="glass-panel p-4 rounded-xl flex items-center justify-between gap-4 transition-all ${isLive ? 'border-accent bg-accent/5 ring-1 ring-accent/20' : 'opacity-85 hover:opacity-100'}">
+                    <div class="space-y-1.5 min-w-0">
+                        <div class="flex items-center space-x-2">
+                            <span class="text-[10px] font-semibold bg-surface border border-surface-border text-text-secondary px-2 py-0.5 rounded">
+                                ${formatTime(item.start_time)} - ${formatTime(item.end_time)}
+                            </span>
+                            ${isLive ? `
+                            <span class="text-[9px] font-bold bg-accent/20 text-accent px-1.5 py-0.5 rounded tracking-widest uppercase">LIVE NOW</span>
+                            ` : ''}
+                        </div>
+                        <h4 class="text-sm sm:text-base font-bold font-heading text-white truncate">${item.name}</h4>
+                    </div>
+                    
+                    <button onclick="forceActiveSession(${item.id})" 
+                            class="py-1.5 px-3 rounded-lg text-xs font-semibold whitespace-nowrap transition-all border
+                            ${isLive 
+                                ? 'bg-accent/10 border-accent/30 text-accent cursor-default' 
+                                : 'btn-glass text-text-secondary hover:text-white hover:border-accent'
+                            }">
+                        ${isLive ? 'Active' : 'Force Active'}
+                    </button>
+                </div>
+            `;
+        }).join('');
+    }
+</script>
+{% endblock %}
